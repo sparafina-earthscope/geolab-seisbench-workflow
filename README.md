@@ -70,6 +70,10 @@ PyTorch Lightning) for scaling up.
 - **Quotas:** compute-hours scale with server size × uptime; home drive is 50 GB — keep bulk data in `/tmp` or scratch.
 - **Citation:** cite the network owners and "NSF's NGF facility operated by EarthScope".
 - **Stop My Server** in the Hub Control Panel when finished — GPU hosts burn quota fast.
+- **Never plot a full-day stream:** rendering ~20 station-days × 3 channels × 86,400
+  samples as one matrix plot has been observed to balloon the kernel to ~13 GB and
+  crash the whole GeoLab node. The QC cell plots a decimated 5-minute excerpt instead —
+  keep it that way.
 
 ## Files
 
