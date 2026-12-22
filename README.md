@@ -38,7 +38,7 @@ The image ships **everything this workflow needs — nothing to install**:
 
 1. **Env check** — verify seisbench/torch-CUDA/obspy/s3fs imports and GPU visibility.
 2. **Model** — `sbm.EQTransformer.from_pretrained("original")` → `model.to_preferred_device(verbose=True)` (weights cached in `~/.seisbench`).
-3. **Data from S3, streamed** — anonymous `s3fs` on `s3://earthscope-geophysical-data`, key layout `miniseed/NETWORK/YEAR/DAYOFYEAR/STATION.NETWORK.YEAR.DAYOFYEAR`; default: TA network, 2024 DOY 180, 20 stations. Waveforms are **streamed straight into ObsPy** (`fs.open()` → `obspy.read(fh)`, per the [geolab-tutorials](https://github.com/EarthScope/geolab-tutorials/tree/main/seismic) patterns) — nothing is written to disk.
+3. **Data from S3, streamed** — anonymous `s3fs` on `s3://earthscope-geophysical-data`, key layout `miniseed/NETWORK/YEAR/DAYOFYEAR/STATION.NETWORK.YEAR.DAYOFYEAR`; default: CI network, 2024 DOY 359, 20 stations (TA was decommissioned in 2022 — its prefix ends there). Waveforms are **streamed straight into ObsPy** (`fs.open()` → `obspy.read(fh)`, per the [geolab-tutorials](https://github.com/EarthScope/geolab-tutorials/tree/main/seismic) patterns) — nothing is written to disk.
 4. **Merge + sanity check** — `stream.merge()`; quick visual QC before spending GPU time.
 5. **GPU inference** — `annotate(batch_size=256)` + `classify(P_threshold=0.5, S_threshold=0.5)`; watch the nvdashboard widget.
 6. **Save** — `earthscope_picks.csv` → home drive; `annotations.mseed` → `$SCRATCH_BUCKET/seisbench/` via the pre-configured `aws` CLI (**7-day auto-delete**).
