@@ -9,12 +9,19 @@ All three notebooks are self-contained and verified end-to-end (0 errors).
 They run **anonymously** — no AWS credentials and no EarthScope account are
 needed. Each notebook installs SeisBench itself if it is missing.
 
+Waveforms are **streamed directly from the public HTTPS endpoint of the
+bucket** (`https://earthscope-geophysical-data.s3.us-east-2.amazonaws.com/...`)
+with plain `urllib` — no `s3fs`, no `fsspec`, no asyncio, and no raw
+miniSEED files kept on disk. Each station-day object (~15–40 MB) is fetched
+into memory and parsed by ObsPy in one step.
+
 ---
 
 ## 0. Prerequisites
 
 - An EarthScope CUG account and access to GeoLab: https://geolab.earthscope.org
-- ~1 GB of free disk in the session (waveform downloads are ~50 MB each)
+- ~1 GB of free disk in the session (waveform streams are ~15–40 MB each and
+  are held in memory, not saved to disk)
 - No GPU required — all three notebooks run on CPU (a GPU host, e.g. the
   `geolab-gpu` image, just makes 03a faster).
 
@@ -22,8 +29,8 @@ needed. Each notebook installs SeisBench itself if it is missing.
 
 1. Log in at **https://geolab.earthscope.org**.
 2. Choose (or create) a server. The default CPU image is fine; SeisBench,
-   PyTorch, ObsPy and s3fs are all preinstalled there (and the notebooks
-   handle installation themselves if anything is missing).
+   PyTorch and ObsPy are all preinstalled there (and the notebooks handle
+   installation themselves if anything is missing).
 3. Click **Start** and wait for JupyterLab to open.
 
 ## 2. Get the notebooks
@@ -49,8 +56,8 @@ cd geolab-seisbench-workflow
 **Runtime:** ~2–5 minutes
 
 What it does:
-1. Downloads a broadband station-day (miniseed, anonymous S3 access) from
-   `s3://earthscope-geophysical-data`.
+1. Streams a broadband station-day (miniseed, anonymous HTTPS access) from
+   the EarthScope bucket into memory.
 2. Reads the inventory from the EarthScope FDSN station service and removes
    the instrument response (restitution to velocity).
 3. Builds a single-component SeisBench `WaveformDataset` and shows how to
@@ -61,7 +68,7 @@ Steps:
 2. **Run → Run All Cells**.
 3. Expected result: all cells execute without errors; you end with a loaded
    `WaveformDataset`, a waveform plot, and a small dataset directory written
-   to disk (e.g. `./demo_dataset/`).
+   to disk (e.g. `./earthscope_demo_data/seisbench_dataset/`).
 
 ## 4. Run 03b — Creating a dataset
 
@@ -70,7 +77,7 @@ Steps:
 
 What it does:
 1. Queries the **USGS event catalog** for a region and time window.
-2. Downloads the corresponding station-day waveforms from the EarthScope
+2. Streams the corresponding station-day waveforms from the EarthScope
    bucket and restitutes them.
 3. Runs **STA/LTA detection + picking** to label events.
 4. Writes a SeisBench **event dataset** (~138 examples in the verified run,
@@ -80,7 +87,7 @@ Steps:
 1. Open the notebook.
 2. **Run → Run All Cells**.
 3. Expected result: 0 errors; a catalog-derived `WaveformDataset` is written
-   (e.g. `./catalog_dataset/`) and its metadata/split are printed.
+   (e.g. `./earthscope_event_dataset/`) and its metadata/split are printed.
 
 > Note: 03b does **not** read 01a's output — it is independent. You can run
 > them in either order, but 01a first gives you the basic dataset vocabulary
@@ -93,7 +100,7 @@ Steps:
 on epochs/hardware)
 
 What it does:
-1. Downloads PFO + TAU station-days (BH1/BH2/BHZ, 40 Hz) from the bucket.
+1. Streams PFO + TAU station-days (BH1/BH2/BHZ, 40 Hz) from the bucket.
 2. Restitutes to velocity using the EarthScope FDSN station service.
 3. Builds a small **training dataset** around a real M≈3.6 event
    (2024-05-31, US1000TCVNZ) labeled with the pretrained PhaseNet's picks.
@@ -117,16 +124,16 @@ Steps:
 
 | Notebook | Writes | Notes |
 |---|---|---|
-| 01a | `./demo_dataset/` (metadata.csv + waveforms.hdf5) | small single-component dataset |
-| 03b | `./catalog_dataset/` | catalog-derived event dataset with train/dev/test split |
-| 03a | `./earthscope_demo_data/`, `./train_data/`, `./my_phasenet_model` | raw miniseed, labeled windows, trained model |
+| 01a | `./earthscope_demo_data/seisbench_dataset/` (metadata.csv + waveforms.hdf5) | small single-component dataset |
+| 03b | `./earthscope_event_dataset/` | catalog-derived event dataset with train/dev/test split |
+| 03a | `./train_data/`, `./my_phasenet_model` | labeled windows, trained model (waveforms are streamed, not saved) |
 
 - **GeoLab home drive is limited (50 GB)** — keep bulk data in `/tmp` or the
   scratch bucket; copy keepers (like a trained model) to the home drive.
 - **60-minute inactivity auto-stop:** if a training run takes longer, keep
   the hub tab active or checkpoint your work.
-- Re-running a notebook reuses already-downloaded files where the code checks
-  for them; delete the data folders to force fresh downloads.
+- Re-running a notebook re-streams the waveforms from the bucket; each run
+  is fully self-contained (nothing is cached on disk).
 
 ## 7. Citation
 
@@ -140,9 +147,9 @@ If you use these notebooks, cite the network operators and:
 
 - **`ModuleNotFoundError: seisbench`** — run the first cell; it installs
   SeisBench automatically (or `pip install seisbench` in a terminal).
-- **Slow/noisy S3 download** — the bucket is in `us-east-2`; GeoLab sessions
-  in AWS fetch it at full speed. Retrying the cell is safe (downloads are
-  cached on disk).
+- **Slow/noisy stream fetch** — the bucket is in `us-east-2`; GeoLab sessions
+  in AWS fetch it at full speed. Retrying the cell is safe (each cell streams
+  everything it needs from scratch).
 - **FDSN station service timeout** — the EarthScope station service can be
   briefly unavailable; re-run the cell.
 - **Out-of-memory on a big dataset** — reduce the number of stations/events
