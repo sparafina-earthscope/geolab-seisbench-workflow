@@ -46,23 +46,29 @@ The image ships **everything this workflow needs — nothing to install**:
 8. **Optional training dataset** — EQTransformer characteristic functions written in SeisBench's native **HDF5 waveforms format** (home drive), ready to load into the fine-tuning workflow via `sbd.WaveformDataset(path=..., sampling_rate=100)`. It is a full re-annotation pass (the slow part) in 1-hour sub-windows with `flush_hdf5()` after each so memory stays bounded and progress is visible. Each window's P / S / detection curves are stacked into one 2-D `(3, samples)` trace with `component_order="ZNE"` / `dimension_order="CW"` — the layout the SeisBench benchmarks use (1-D per-channel arrays make `WaveformDataset` fail on a transpose). The directory stays local because h5py cannot stream to S3; copy it to `$SCRATCH_BUCKET` afterwards if you want it to persist (scratch auto-deletes after 7 days).
 9. **Optional catalog** — PyOcto `associate_seisbench(picks, stations)` (ships in the image; see SeisBench notebook 03d).
 
-## Fine-tuning workflow (transfer learning)
+## Fine-tuning workflow (transfer learning from your own picks)
 
 `geolab_seisbench_finetune.ipynb` complements the inference notebook with a
-**training example** — the case that actually justifies a GeoLab GPU:
+**training example built entirely on the inference notebook's own output** —
+the case that actually justifies a GeoLab GPU:
 
 1. **Env check** — seisbench / torch-CUDA / PyOcto imports.
-2. **Pretrained model** — `sbm.PhaseNet.from_pretrained("geofon", phases="PSN", norm="std", default_args={"blinding": (200, 200)})` with `learning_rate=1e-3`, moved via `to_preferred_device()`.
-3. **Data** — `sbd.Iquique(sampling_rate=100, cache="full")` (~5 GB, the smallest labeled benchmark that fits the 50 GB home drive), filtered to `source_magnitude > 2.0`, `train_dev_test()` split, `preload_waveforms()`.
-4. **Augmentation** — `GenericGenerator` + `WindowAroundSample`, `RandomWindow`, `ChangeDtype`, `ProbabilisticLabeller(sigma=30)`; stream built via the `phase_dict` mapping.
-5. **Training** — torch `DataLoader` (`batch_size=256`, `worker_seeding`), Adam + vector cross-entropy loss, `model.annotate_batch_pre(x, {})` per batch for inference-consistent demean/normalize; matching dev-loop for early monitoring.
-6. **Evaluate + catalog** — classification thresholds on a held-out stream, then the same PyOcto `associate_seisbench` loop as the inference notebook (preliminary locations only — no velocity model calibration).
-7. **Save** — `model.save("phasenet_finetuned_iquique")` → home drive; reload with `PhaseNet.load(...)`.
+2. **Point at the workflow's artifacts** — `earthscope_picks.csv` (workflow
+   section 6) and `bar_annotations/` (workflow section 8), with asserts and
+   clear re-run instructions if either is missing.
+3. **Derive training labels** — the workflow's HDF5 writer stores the
+   continuous characteristic functions but no discrete pick columns, so this
+   step thresholds the P/S curves with `trigger_onset` at 0.3 (the same logic
+   `classify` uses) and writes a labeled copy to `train_labels/` with
+   `trace_p_arrival_sample` / `trace_s_arrival_sample` columns.
+4. **Pretrained model** — `sbm.PhaseNet.from_pretrained("geofon", phases="PSN", norm="std", default_args={"blinding": (200, 200)})` with `learning_rate=1e-3`, moved via `to_preferred_device()`.
+5. **Data** — `sbd.WaveformDataset(path="train_labels", sampling_rate=100, cache="full")`, per-station 70/15/15 `split` column (seeded), `train_dev_test()`, `preload_waveforms()`.
+6. **Augmentation** — `GenericGenerator` + `WindowAroundSample`, `RandomWindow`, `ChangeDtype`, `ProbabilisticLabeller(sigma=30)`; stream built via the `phase_dict` mapping.
+7. **Training** — torch `DataLoader` (`batch_size=256`, `worker_seeding`), Adam + vector cross-entropy loss, `model.annotate_batch_pre(x, {})` per batch for inference-consistent demean/normalize; matching dev-loop for early monitoring.
+8. **Evaluate + catalog** — re-stream the annotated station from S3, classify with the fine-tuned model, plot its picks against the EQTransformer picks from the CSV, then run the same PyOcto `associate_seisbench` loop as the inference notebook (preliminary locations only — no velocity model calibration).
+9. **Save** — `model.save("phasenet_finetuned_on_geolab_picks")` → home drive; reload with `PhaseNet.load(...)` and swap it into the inference notebook for cheaper continuous-stream picking.
 
-Notes in the notebook cover the from-scratch variant (`learning_rate=1e-2`),
-which benchmarks fit the home-drive quota, and the full SeisBench
-benchmark-picker training loop (notebooks 02/03, `pick-benchmark` repo,
-PyTorch Lightning) for scaling up.
+The notebook is explicit that this is **distillation-style transfer** (EQTransformer labels teaching PhaseNet on your region), not independent ground truth, and covers the from-scratch variant (`learning_rate=1e-2`), growing the training set (more stations/days in the workflow), and the full SeisBench benchmark-picker training loop (notebooks 02/03, `pick-benchmark` repo, PyTorch Lightning) for scaling up.
 
 ## GeoLab gotchas
 

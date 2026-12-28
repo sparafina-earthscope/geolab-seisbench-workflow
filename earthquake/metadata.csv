@@ -1,0 +1,2 @@
+station_network_code,station_code,trace_channel,station_location_code,trace_sampling_rate_hz,trace_start_time,trace_latitude_deg,trace_longitude_deg,trace_elevation_m,trace_category,trace_p_arrival_sample,trace_s_arrival_sample,trace_name
+II,PFO,BH,00,40.0,2024-05-31T17:25:53.769538Z,33.6107,-116.4544,1280.0,earthquake,3946,5115,bucket0

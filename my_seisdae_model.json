@@ -1,0 +1,20 @@
+{
+    "docstring": "",
+    "model_args": {
+        "sampling_rate": 40,
+        "component_order": null,
+        "samples_before_after": null,
+        "pick_filter": null,
+        "filter_args": null,
+        "filter_kwargs": null,
+        "norm": "peak",
+        "in_samples": 3000,
+        "nfft": 60,
+        "nperseg": 30
+    },
+    "seisbench_requirement": "0.13.0",
+    "default_args": {
+        "nfft": 60,
+        "nperseg": 30
+    }
+}
