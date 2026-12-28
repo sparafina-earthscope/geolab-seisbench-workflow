@@ -147,6 +147,19 @@ If you use these notebooks, cite the network operators and:
 
 - **`ModuleNotFoundError: seisbench`** — run the first cell; it installs
   SeisBench automatically (or `pip install seisbench` in a terminal).
+- **`RuntimeError: cannot enter context ... is already entered` /
+  `Task was destroyed but it is pending` spam** — this is a known GeoLab
+  environment bug, **not** a problem with these notebooks: the GeoLab kernel
+  ships `ipykernel >= 7` together with a buggy `nest-asyncio2 (<= 1.7.2)`,
+  whose event-loop patch corrupts the kernel process-globally. The spam comes
+  from `ipykernel`/`zmq` internals, appears even in cells that use no async
+  code, and the notebooks still complete successfully underneath it. The fix
+  is upstream in `nest-asyncio2 >= 1.7.3`. Each notebook's *Environment
+  diagnostic* cell detects the bad combination and prints the fix; if you see
+  the warning there, run `%pip install -U "nest-asyncio2>=1.7.3"` in a cell
+  and then **Kernel → Restart Kernel & Clear Outputs**. See
+  https://github.com/UKGovernmentBEIS/inspect_ai/issues/4530 for the
+  upstream report.
 - **Slow/noisy stream fetch** — the bucket is in `us-east-2`; GeoLab sessions
   in AWS fetch it at full speed. Retrying the cell is safe (each cell streams
   everything it needs from scratch).
