@@ -1,8 +1,9 @@
-# Running the EarthScope SeisBench workflow on GeoLab: 01a → 03b → 03a
+# Running the EarthScope SeisBench workflow on GeoLab: 01a → 03b → 03a → 03c
 
-Step-by-step instructions for running the three adapted SeisBench tutorials
-**01a (dataset basics) → 03b (creating a dataset) → 03a (training PhaseNet)**
-on the EarthScope JupyterHub (**GeoLab**), using waveforms from the
+Step-by-step instructions for running the adapted SeisBench tutorials
+**01a (dataset basics) → 03b (creating a dataset) → 03a (training PhaseNet)
+→ 03c (using the trained model)** on the EarthScope JupyterHub (**GeoLab**),
+using waveforms from the
 **NSF NGF EarthScope AWS Open Data bucket** (`s3://earthscope-geophysical-data`).
 
 All three notebooks are self-contained and verified end-to-end (0 errors).
@@ -120,6 +121,34 @@ Steps:
 > campaign, scale up the dataset in 03b (more events/stations) and point
 > 03a's data cell at that dataset.
 
+## 5b. Run 03c — Using the trained model
+
+**Notebook:** `03c_using_a_trained_model_earthscope.ipynb`
+**Runtime:** ~3–6 minutes on CPU
+**Prerequisite:** 03a must have been run in the same folder (it writes the
+saved model to `./my_phasenet_model`).
+
+What it does:
+1. **Loads** the trained PhaseNet back from disk (`sbm.PhaseNet.load`).
+2. **Streams fresh data** from a station 03a did not use (SUR) — genuinely
+   out-of-sample data.
+3. **Applies the loaded model** with the async bridge
+   (`await model.annotate_async(...)`) and plots the P/S probability curves.
+4. **Cross-checks** against the USGS catalog whether any nearby event
+   occurred that day (on this demo day: none — and the model correctly
+   finds nothing to pick).
+
+Steps:
+1. Open the notebook (same folder as 03a's run).
+2. **Run → Run All Cells**.
+3. Expected result: 0 errors; the model architecture prints on load, the
+   annotation plot renders, and the catalog cross-check reports the day's
+   (lack of) nearby seismicity.
+
+> The demo model is trained on 1–2 traces, so finding nothing on a fresh day
+> is the expected, honest outcome — the notebook demonstrates the
+> load → stream → apply pattern, not picker accuracy.
+
 ## 6. Outputs & artifacts
 
 | Notebook | Writes | Notes |
@@ -127,6 +156,7 @@ Steps:
 | 01a | `./earthscope_demo_data/seisbench_dataset/` (metadata.csv + waveforms.hdf5) | small single-component dataset |
 | 03b | `./earthscope_event_dataset/` | catalog-derived event dataset with train/dev/test split |
 | 03a | `./train_data/`, `./my_phasenet_model` | labeled windows, trained model (waveforms are streamed, not saved) |
+| 03c | — (reads only) | applies the model from 03a; writes nothing |
 
 - **GeoLab home drive is limited (50 GB)** — keep bulk data in `/tmp` or the
   scratch bucket; copy keepers (like a trained model) to the home drive.
