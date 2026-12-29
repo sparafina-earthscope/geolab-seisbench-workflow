@@ -147,19 +147,28 @@ If you use these notebooks, cite the network operators and:
 
 - **`ModuleNotFoundError: seisbench`** — run the first cell; it installs
   SeisBench automatically (or `pip install seisbench` in a terminal).
-- **`RuntimeError: cannot enter context ... is already entered` /
-  `Task was destroyed but it is pending` spam** — this is a known GeoLab
-  environment bug, **not** a problem with these notebooks: the GeoLab kernel
-  ships `ipykernel >= 7` together with a buggy `nest-asyncio2 (<= 1.7.2)`,
-  whose event-loop patch corrupts the kernel process-globally. The spam comes
-  from `ipykernel`/`zmq` internals, appears even in cells that use no async
-  code, and the notebooks still complete successfully underneath it. The fix
-  is upstream in `nest-asyncio2 >= 1.7.3`. Each notebook's *Environment
-  diagnostic* cell detects the bad combination and prints the fix; if you see
-  the warning there, run `%pip install -U "nest-asyncio2>=1.7.3"` in a cell
-  and then **Kernel → Restart Kernel & Clear Outputs**. See
+- **Kernel corruption / hang (`RuntimeError: cannot enter context ... is
+  already entered`, `Task was destroyed but it is pending!`, or a cell that
+  never finishes)** — this is a known incompatibility between SeisBench's
+  *synchronous* model API and `ipykernel >= 7` (GeoLab ships ipykernel 7 on
+  Python 3.12). SeisBench calls `nest_asyncio.apply()` at import time and its
+  sync `classify()`/`annotate()` then run `asyncio.run()` on the kernel's
+  already-running event loop. On ipykernel >= 7 this corrupts the kernel
+  process-globally: context-entry errors and pending-task spam, and cells
+  after the model call can hang or never complete. **These notebooks avoid
+  the bug entirely** by using SeisBench's async bridge —
+  `await model.classify_async(...)` / `await model.annotate_async(...)` —
+  which runs on the kernel's own event loop and is the verified-clean path.
+  If you port these notebooks back to SeisBench's sync API on GeoLab (or hit
+  the same failure elsewhere), convert the calls to the async variants
+  instead of patching the environment; no GeoLab package changes are
+  required. See the upstream reports at
   https://github.com/UKGovernmentBEIS/inspect_ai/issues/4530 for the
-  upstream report.
+  upstream report on the same ipykernel-7 / nest_asyncio incompatibility.
+  Each notebook's *Environment diagnostic* cell reports the ipykernel
+  version. If a run ever gets wedged,
+  **Kernel → Restart Kernel & Clear Outputs** and re-run from the top — each
+  run is self-contained.
 - **Slow/noisy stream fetch** — the bucket is in `us-east-2`; GeoLab sessions
   in AWS fetch it at full speed. Retrying the cell is safe (each cell streams
   everything it needs from scratch).
